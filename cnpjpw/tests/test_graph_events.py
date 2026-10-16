@@ -224,6 +224,11 @@ class TestGraphEvents(unittest.TestCase):
             self.assertEqual(kwargs["key"], "test_key")
             self.assertGreater(len(kwargs["nodes"]), 0)
             self.assertGreater(len(kwargs["edges"]), 0)
+            _, _, edges = graph_builder.render_interactive_graph(
+                root_data=self.sample_company,
+                return_edges=True
+            )
+            self.assertEqual(edges, kwargs["edges"])
             self.assertEqual(comp_val, {"action": "test"})
 
     def test_graph_dispatcher_event_validation(self):

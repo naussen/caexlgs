@@ -55,11 +55,43 @@ def validate_graph_event(event: Any) -> Tuple[bool, Optional[str]]:
 
     return True, None
 
-def exclude_graph_node(node_id: str, label: str = "", root_id: Optional[str] = None) -> bool:
+def _orphaned_branch(node_id: str, root_id: str, graph_edges: list, excluded_nodes: set) -> set:
+    """Retorna o ramo que deixa de alcançar a raiz após remover node_id."""
+    root_digits = "".join(filter(str.isdigit, str(root_id)))
+    root_node = f"cnpj_{root_digits}"
+    adjacency = {}
+    for edge in graph_edges:
+        source, target = edge.get("from"), edge.get("to")
+        if not source or not target or source in excluded_nodes or target in excluded_nodes:
+            continue
+        adjacency.setdefault(source, set()).add(target)
+        adjacency.setdefault(target, set()).add(source)
+
+    def reachable(start: str, blocked: str = "") -> set:
+        if start == blocked:
+            return set()
+        seen = set()
+        pending = [start]
+        while pending:
+            current = pending.pop()
+            if current in seen or current == blocked:
+                continue
+            seen.add(current)
+            pending.extend(adjacency.get(current, ()) - seen)
+        return seen
+
+    component = reachable(node_id)
+    if root_node not in component:
+        return {node_id}
+    return component - reachable(root_node, blocked=node_id)
+
+
+def exclude_graph_node(node_id: str, label: str = "", root_id: Optional[str] = None,
+                       graph_edges: Optional[list] = None) -> bool:
     """
     Executa a exclusão de um nó no grafo de forma consistente e segura (Fase 7).
     Bloqueia a exclusão da empresa raiz em qualquer circunstância, valida o identificador
-    e persiste em st.session_state.graph_excluded_nodes.
+    e persiste o ramo sem vínculo alternativo em st.session_state.graph_excluded_nodes.
     """
     if not node_id:
         return False
@@ -87,9 +119,15 @@ def exclude_graph_node(node_id: str, label: str = "", root_id: Optional[str] = N
     elif not isinstance(st.session_state["graph_excluded_nodes"], set):
         st.session_state["graph_excluded_nodes"] = set(st.session_state["graph_excluded_nodes"])
 
-    st.session_state["graph_excluded_nodes"].add(node_str)
+    branch = _orphaned_branch(
+        node_str, current_root, graph_edges or [], st.session_state["graph_excluded_nodes"]
+    ) if graph_edges else {node_str}
+    st.session_state["graph_excluded_nodes"].update(branch)
     rotulo = label or node_str
-    st.toast(f"✕ Entidade '{rotulo}' removida da rede.")
+    if len(branch) == 1:
+        st.toast(f"✕ Entidade '{rotulo}' removida da rede.")
+    else:
+        st.toast(f"✕ Entidade '{rotulo}' e mais {len(branch) - 1} entidade(s) sem outro vínculo removidas da rede.")
     return True
 
 
@@ -337,7 +375,8 @@ def executar_expansao_entidade(ent_type: str, ent_val: str, ent_label: str = "",
                 err = resp_obj.get("error") if isinstance(resp_obj, dict) else None
                 st.warning(err or f"Nenhuma outra empresa encontrada com e-mail {em_limpo}.")
 
-def handle_graph_action(event: Dict[str, Any], expand_fn: Optional[Callable] = None, root_id: Optional[str] = None) -> bool:
+def handle_graph_action(event: Dict[str, Any], expand_fn: Optional[Callable] = None,
+                        root_id: Optional[str] = None, graph_edges: Optional[list] = None) -> bool:
     """
     Ponto único e centralizado para validar e despachar ações do grafo.
     Deduplica execuções por nonce e roteia para as funções correspondentes.
@@ -370,7 +409,7 @@ def handle_graph_action(event: Dict[str, Any], expand_fn: Optional[Callable] = N
     elif action == "delete":
         node_id = event.get("node_id") or event.get("id") or event.get("val")
         ent_lbl = event.get("entity_label") or event.get("label") or node_id
-        return exclude_graph_node(node_id, ent_lbl, root_id=root_id)
+        return exclude_graph_node(node_id, ent_lbl, root_id=root_id, graph_edges=graph_edges)
 
     elif action == "toggle_feature":
         feature = event.get("feature")

@@ -1023,7 +1023,7 @@ elif st.session_state.view == 'DETAILS':
                             )
 
                 # Renderização oficial via Streamlit Custom Component (Fase 2)
-                comp_event, nos_atuais = graph_builder.render_interactive_graph(
+                comp_event, nos_atuais, arestas_atuais = graph_builder.render_interactive_graph(
                     root_data=dados,
                     socios_empresas=merged_socios,
                     contatos_empresas=merged_contatos,
@@ -1039,7 +1039,8 @@ elif st.session_state.view == 'DETAILS':
                     extra_companies=st.session_state.multi_expanded_companies,
                     key=f"pomelo_graph_comp_{cnpj}",
                     false_positive_accountants=st.session_state.graph_false_positive_accountants,
-                    manual_accountants=st.session_state.graph_manual_accountants
+                    manual_accountants=st.session_state.graph_manual_accountants,
+                    return_edges=True
                 )
 
                 # Despacho unificado de eventos do componente interativo (Fase 3)
@@ -1051,7 +1052,8 @@ elif st.session_state.view == 'DETAILS':
                     if graph_dispatcher.handle_graph_action(
                         comp_event,
                         expand_fn=executar_expansao_entidade,
-                        root_id=cnpj
+                        root_id=cnpj,
+                        graph_edges=arestas_atuais
                     ):
                         st.rerun()
 
@@ -1098,7 +1100,7 @@ elif st.session_state.view == 'DETAILS':
                                 str(sel_node_id).lower() == "empresa_root"
                             )
                         )
-                        if st.button("✕ Remover Nó", key="btn_act_del_node", use_container_width=True, disabled=is_sel_root, help="Remove temporariamente esta entidade e suas arestas do grafo"):
+                        if st.button("✕ Remover Nó", key="btn_act_del_node", use_container_width=True, disabled=is_sel_root, help="Remove esta entidade e o ramo que ficar sem vínculo com a raiz"):
                             target_n = next((n for n in nos_atuais if n["id"] == sel_node_id), None)
                             if sel_node_id:
                                 graph_dispatcher.handle_graph_action({
@@ -1106,7 +1108,7 @@ elif st.session_state.view == 'DETAILS':
                                     "node_id": sel_node_id,
                                     "entity_label": target_n["label"] if target_n else sel_node_id,
                                     "nonce": f"ext_delete_{time.time()}"
-                                }, root_id=cnpj)
+                                }, root_id=cnpj, graph_edges=arestas_atuais)
                                 st.rerun()
                 else:
                     c_empty_new, _ = st.columns([1.5, 4.5])
@@ -1568,7 +1570,10 @@ elif st.session_state.view == 'DETAILS':
                             )
                             if st.button("❌ Remover Nó(s) Selecionado(s)", disabled=not selecionados):
                                 for sel in selecionados:
-                                    graph_dispatcher.exclude_graph_node(opcoes_excluir[sel], label=sel, root_id=cnpj)
+                                    graph_dispatcher.exclude_graph_node(
+                                        opcoes_excluir[sel], label=sel, root_id=cnpj,
+                                        graph_edges=arestas_atuais
+                                    )
                                 st.rerun()
                         else:
                             st.info("Nenhum nó elegível para exclusão no momento.")

@@ -1084,12 +1084,14 @@ def render_interactive_graph(
     judicial_nodes: list = None,
     judicial_edges: list = None,
     false_positive_accountants: set = None,
-    manual_accountants: set = None
-) -> Tuple[Optional[Dict[str, Any]], List[Dict]]:
+    manual_accountants: set = None,
+    return_edges: bool = False
+) -> tuple:
     """
     Renderiza o grafo interativo através do Streamlit Custom Component oficial com
     comunicação bidirecional (postMessage), recebendo eventos de expansão (+),
     exclusão (X), alternância de recursos e limpeza da rede.
+    Opcionalmente retorna as arestas usadas para desenhar o grafo.
     """
     nodes_list, edges_list, available_nodes = build_graph_elements(
         root_data=root_data,
@@ -1129,6 +1131,8 @@ def render_interactive_graph(
         key=key,
         default=None
     )
+    if return_edges:
+        return comp_value, available_nodes, edges_list
     return comp_value, available_nodes
 
 

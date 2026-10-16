@@ -89,6 +89,40 @@ class TestNodeExclusion(unittest.TestCase):
                 )
                 self.assertFalse(any(n["id"] == self.carlos_node_id for n in nodes))
 
+    def test_delete_prunes_only_branch_without_other_connection(self):
+        root = self.root_node_id
+        links = [(root, "B"), ("B", "C"), ("C", "D"), ("C", "E"),
+                 ("C", "F"), ("F", "G"), ("F", "H"), ("F", "I")]
+        edges = [{"from": source, "to": target} for source, target in links]
+        state = {"graph_excluded_nodes": set(), "current_cnpj": self.root_cnpj}
+
+        with patch.object(graph_dispatcher.st, "session_state", state), \
+             patch.object(graph_dispatcher.st, "toast"):
+            self.assertTrue(graph_dispatcher.exclude_graph_node(
+                "F", root_id=self.root_cnpj, graph_edges=edges
+            ))
+        self.assertEqual(state["graph_excluded_nodes"], {"F", "G", "H", "I"})
+
+        state["graph_excluded_nodes"] = set()
+        edges.append({"from": "E", "to": "H"})
+        with patch.object(graph_dispatcher.st, "session_state", state), \
+             patch.object(graph_dispatcher.st, "toast"):
+            self.assertTrue(graph_dispatcher.exclude_graph_node(
+                "F", root_id=self.root_cnpj, graph_edges=edges
+            ))
+        self.assertEqual(state["graph_excluded_nodes"], {"F", "G", "I"})
+
+    def test_delete_preserves_other_disconnected_component(self):
+        edges = [{"from": self.root_node_id, "to": "B"},
+                 {"from": "X", "to": "Y"}]
+        state = {"graph_excluded_nodes": set(), "current_cnpj": self.root_cnpj}
+        with patch.object(graph_dispatcher.st, "session_state", state), \
+             patch.object(graph_dispatcher.st, "toast"):
+            self.assertTrue(graph_dispatcher.exclude_graph_node(
+                "B", root_id=self.root_cnpj, graph_edges=edges
+            ))
+        self.assertEqual(state["graph_excluded_nodes"], {"B"})
+
     # -------------------------------------------------------------
     # 3. RAIZ NUNCA PODE SER EXCLUÍDA
     # -------------------------------------------------------------
