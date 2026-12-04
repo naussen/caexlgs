@@ -16,8 +16,41 @@ import case_manager
 import report_generator
 import pandas as pd
 import time
+import auth
 
 st.set_page_config(page_title="POMELO — Inteligência Societária", page_icon="🍊", layout="wide")
+
+# O acesso visitante é consumido no primeiro login válido em qualquer sessão.
+if 'authenticated' not in st.session_state:
+    st.session_state.authenticated = False
+
+
+def _authenticate_visitor():
+    expected_login, expected_password = auth.load_credentials(st.secrets)
+    credentials_valid = auth.verify_credentials(
+        st.session_state.get("visitor_login_name", ""),
+        st.session_state.get("visitor_login_password", ""),
+        expected_login,
+        expected_password,
+    )
+    access_consumed = credentials_valid and auth.consume_one_time_access(
+        auth.visitor_state_path()
+    )
+    st.session_state.authenticated = bool(access_consumed)
+    st.session_state.visitor_login_error = not access_consumed
+    st.session_state.pop("visitor_login_password", None)
+    st.session_state.pop("visitor_login_name", None)
+
+
+if not st.session_state.authenticated:
+    st.title("Acesso ao POMELO")
+    with st.form("visitor_login"):
+        st.text_input("Login", key="visitor_login_name")
+        st.text_input("Senha", type="password", key="visitor_login_password")
+        st.form_submit_button("Entrar", on_click=_authenticate_visitor)
+    if st.session_state.pop("visitor_login_error", False):
+        st.error("Login inválido ou acesso visitante já utilizado.")
+    st.stop()
 
 # Detecta ?cnpj=... ou ?socio=... na URL para abertura direta (útil para links em nova aba)
 query_cnpj = st.query_params.get("cnpj")
@@ -309,6 +342,10 @@ st.sidebar.markdown(
     "</div>",
     unsafe_allow_html=True
 )
+
+if st.sidebar.button("Encerrar sessão", key="visitor_logout", use_container_width=True):
+    st.session_state.authenticated = False
+    st.rerun()
 
 # Navegação Principal
 menu_options = ["🔍 Busca Simples", "⚡ Busca Avançada", "📊 Resultados", "🏢 Dossiê / Grafo"]

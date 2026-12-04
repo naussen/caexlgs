@@ -66,6 +66,11 @@ Plataforma avançada para **consulta de dados abertos da Receita Federal**, rast
 ## 🛡️ Segurança & Privacidade
 
 O projeto foi desenhado segundo os mais rigorosos princípios de privacidade para investigações patrimoniais e compliance:
+
+O POMELO solicita autenticação antes de processar consultas. O acesso visitante é consumido no primeiro login válido; para reabilitá-lo, o responsável pela instância precisa remover o arquivo `cnpjpw/local_app/.visitor_login_used`. Em ambientes com disco efêmero ou mais de uma instância, configure `POMELO_VISITOR_STATE_PATH` para um armazenamento compartilhado e persistente.
+
+As credenciais podem ser substituídas por `POMELO_LOGIN` e `POMELO_PASSWORD` no ambiente ou nos Streamlit Secrets. Os valores padrão são temporários e não devem ser tratados como segredo em um repositório público.
+
 * Nenhuma anotação, parecer, nó manual ou dado de investigação sai da memória do seu computador.
 * As consultas ao BigQuery utilizam sua própria Service Account e projeto pessoal no Google Cloud Platform.
 * As chaves de acesso (`gcp-key.json`) e arquivos temporários são estritamente ignorados pelo `.gitignore` e nunca são versionados.

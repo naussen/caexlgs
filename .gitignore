@@ -3,6 +3,7 @@ gcp-key.json
 *.json
 !package.json
 .streamlit/secrets.toml
+cnpjpw/local_app/.visitor_login_used
 
 # Arquivos Compactados e Dumps
 *.zip
